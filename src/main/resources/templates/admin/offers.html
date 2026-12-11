@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+  <div class="page-heading"><div><span class="eyebrow">Administración</span><h1>Gestión de vacantes</h1><p>Administra cupos, periodos y habilitación de las ofertas académicas.</p></div></div>
+  <div th:replace="~{fragments/layout :: messages}"></div>
+  <section class="card"><div class="card-heading"><div><h2>Ofertas académicas</h2><p>Las fechas son opcionales; si se indican, controlan cuándo se pueden registrar solicitudes.</p></div></div>
+    <details class="card-pad"><summary class="offer-create-toggle button button-secondary"><span aria-hidden="true">＋</span><strong>Agregar una nueva vacante o sección</strong></summary><form class="field-grid mt-3" th:action="@{/admin/vacantes/nueva}" th:object="${offerForm}" method="post">
+      <div class="field"><label>Categoría</label><select th:field="*{educationLevel}" required><option value="">Selecciona</option><option th:each="level : ${educationLevels}" th:value="${level.name()}" th:text="${level.label}">Categoría</option></select></div>
+      <div class="field"><label>Grado o curso</label><input th:field="*{gradeLabel}" placeholder="Ej.: 4.º de secundaria" required></div>
+      <div class="field"><label>Sección / grupo</label><input th:field="*{sectionLabel}" placeholder="Ej.: A, B o C" required></div>
+      <div class="field"><label>Sede</label><input th:field="*{campus}" required></div><div class="field"><label>Periodo</label><input th:field="*{schoolYear}" type="number" min="2027" max="2100" required></div><div class="field"><label>Cupo</label><input th:field="*{capacity}" type="number" min="0" max="10000" required></div><div class="field field-full"><button class="button" type="submit">Crear vacante</button></div>
+    </form></details>
+    <form class="filter-bar" th:action="@{/admin/vacantes}" method="get">
+      <div class="field field-select"><label for="level">Filtrar por categoría</label><select id="level" name="level"><option value="">Todas las categorías</option><option th:each="level : ${educationLevels}" th:value="${level.name()}" th:text="${level.label}" th:selected="${selectedLevel == level.name()}">Categoría</option></select></div>
+      <button class="button button-small" type="submit">Filtrar</button><a class="button button-quiet button-small" th:href="@{/admin/vacantes}">Limpiar</a>
+    </form>
+    <div class="table-scroll"><table><thead><tr><th>Categoría / grado</th><th>Periodo</th><th>Cupo</th><th>Apertura</th><th>Cierre</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody><tr th:each="offer : ${offers}"><form th:action="@{/admin/vacantes/{id}(id=${offer.id})}" method="post">
+        <td><strong th:text="${offer.educationLevel.label}">Primaria</strong><small th:text="${offer.displayGrade + ' · ' + offer.sectionLabel}">Grado · A</small></td>
+        <td th:text="${offer.schoolYear}">2027</td>
+        <td><input name="capacity" type="number" min="0" max="10000" required th:value="${offer.capacity}" style="max-width:90px"></td>
+        <td><input name="availableFrom" type="datetime-local" th:value="${offer.availableFrom != null ? #temporals.format(offer.availableFrom, 'yyyy-MM-dd''T''HH:mm') : ''}"></td>
+        <td><input name="availableUntil" type="datetime-local" th:value="${offer.availableUntil != null ? #temporals.format(offer.availableUntil, 'yyyy-MM-dd''T''HH:mm') : ''}"></td>
+        <td><label class="offer-active-toggle"><input name="active" type="checkbox" value="true" th:checked="${offer.active}"> <span>Habilitada</span></label></td>
+        <td><button class="button button-small" type="submit">Guardar</button></td>
+      </form></tr></tbody></table></div>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body></html>
