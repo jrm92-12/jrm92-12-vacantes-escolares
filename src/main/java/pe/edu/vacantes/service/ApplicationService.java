@@ -24,6 +24,7 @@ import pe.edu.vacantes.model.AcademicOffer;
 import pe.edu.vacantes.model.ApplicationEvent;
 import pe.edu.vacantes.model.ApplicationStatus;
 import pe.edu.vacantes.model.EducationLevel;
+import pe.edu.vacantes.model.Grade;
 import pe.edu.vacantes.model.Role;
 import pe.edu.vacantes.model.SchoolApplication;
 import pe.edu.vacantes.model.UserAccount;
@@ -184,9 +185,9 @@ public class ApplicationService {
         // Serialize this guardian's submissions so two simultaneous requests
         // cannot create duplicate active applications for the same student.
         entityManager.lock(guardian, LockModeType.PESSIMISTIC_WRITE);
-        validateStudent(form);
         AcademicOffer offer = requireOffer(form.getOfferId());
         validateEducationLevel(form, offer);
+        validateStudent(form, offer);
         ensureNoDuplicate(guardian, form.getStudentDocument().trim(), offer);
 
         Instant now = Instant.now();
@@ -219,9 +220,9 @@ public class ApplicationService {
         if (!application.isEditable()) {
             throw new InvalidApplicationStateException(Reason.NOT_EDITABLE);
         }
-        validateStudent(form);
         AcademicOffer offer = requireOffer(form.getOfferId());
         validateEducationLevel(form, offer);
+        validateStudent(form, offer);
         String document = form.getStudentDocument().trim();
         if (!document.equals(application.getStudentDocument())
                 || offer.getSchoolYear() != application.getOffer().getSchoolYear()) {
@@ -377,7 +378,7 @@ public class ApplicationService {
         }
     }
 
-    private void validateStudent(ApplicationForm form) {
+    private void validateStudent(ApplicationForm form, AcademicOffer offer) {
         requireText(form.getStudentFirstNames(), "los nombres del estudiante", 80);
         requireText(form.getStudentLastNames(), "los apellidos del estudiante", 100);
         if (form.getStudentDocument() == null
@@ -389,14 +390,27 @@ public class ApplicationService {
                 || !birthDate.isBefore(LocalDate.now(ZoneId.of("America/Lima")))) {
             throw new IllegalArgumentException("Ingresa una fecha de nacimiento anterior a hoy.");
         }
-        int age = Period.between(birthDate, LocalDate.of(SCHOOL_YEAR, 3, 1)).getYears();
-        if (age < 3 || age > 20) {
-            throw new IllegalArgumentException(
-                    "No cumples con la edad permitida para registrarte como estudiante. Te invitamos a buscar otra entidad de educación.");
+        LocalDate cutoff = LocalDate.of(offer.getSchoolYear(), 3, 31);
+        int age = Period.between(birthDate, cutoff).getYears();
+        Integer normativeAge = normativeAge(offer.getGrade());
+        if (normativeAge != null && (age < normativeAge || age > normativeAge + 2)) {
+            throw new IllegalArgumentException("La edad no corresponde al grado para el " + cutoff
+                    + ". Debe tener entre " + normativeAge + " y " + (normativeAge + 2)
+                    + " años cumplidos al 31 de marzo del periodo.");
         }
         if (form.getGuardianMessage() != null && form.getGuardianMessage().length() > 1200) {
             throw new IllegalArgumentException("El mensaje admite hasta 1200 caracteres.");
         }
+    }
+
+    private Integer normativeAge(Grade grade) {
+        if (grade == null || grade == Grade.PREUNIVERSITARIO) return null;
+        String name = grade.name();
+        if (name.equals("INICIAL_4")) return 4;
+        if (name.equals("INICIAL_5")) return 5;
+        if (name.startsWith("PRIMARIA_")) return Integer.parseInt(name.substring("PRIMARIA_".length())) + 5;
+        if (name.startsWith("SECUNDARIA_")) return Integer.parseInt(name.substring("SECUNDARIA_".length())) + 11;
+        return null;
     }
 
     private void requireText(String value, String label, int max) {

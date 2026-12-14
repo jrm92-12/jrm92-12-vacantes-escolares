@@ -86,11 +86,31 @@ public class AdminController {
 
     private Grade gradeFrom(EducationLevel level, String label) {
         if (level == EducationLevel.PREUNIVERSITARIO) return Grade.PREUNIVERSITARIO;
-        String wanted = label.trim().toLowerCase();
+        String wanted = normalizeGradeLabel(label);
         return java.util.Arrays.stream(Grade.values())
                 .filter(g -> g != Grade.PREUNIVERSITARIO && g.getLevel().equalsIgnoreCase(level.getLabel()))
-                .filter(g -> g.getLabel().toLowerCase().equals(wanted))
+                .filter(g -> normalizeGradeLabel(g.getLabel()).equals(wanted)
+                        || firstNumber(normalizeGradeLabel(g.getLabel())).equals(firstNumber(wanted)))
                 .findFirst().orElse(null);
+    }
+
+    private String firstNumber(String value) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d+").matcher(value == null ? "" : value);
+        return matcher.find() ? matcher.group() : "";
+    }
+
+    private String normalizeGradeLabel(String value) {
+        String wanted = java.text.Normalizer.normalize(value == null ? "" : value, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase().replace('º', ' ').replace('°', ' ')
+                .replaceAll("[^a-z0-9]+", " ").trim();
+        wanted = wanted.replaceAll("\\b(primer|primero)\\b", "1")
+                .replaceAll("\\b(segundo|segunda)\\b", "2")
+                .replaceAll("\\b(tercer|tercero|tercera)\\b", "3")
+                .replaceAll("\\b(cuarto|cuarta)\\b", "4")
+                .replaceAll("\\b(quinto|quinta)\\b", "5")
+                .replaceAll("\\b(sexto|sexta)\\b", "6")
+                .replaceAll("\\b(\\d+)(er|do|ro|to|vo|mo)\\b", "$1");
+        return wanted.replaceAll("\\bde\\b", "").replaceAll("\\bgrado\\b", "").replaceAll("\\s+", " ").trim();
     }
 
     @PostMapping("/vacantes/{id}")
