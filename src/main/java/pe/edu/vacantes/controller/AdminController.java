@@ -59,6 +59,7 @@ public class AdminController {
         model.addAttribute("offers", offers.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
                 .filter(offer -> filter == null || offer.getEducationLevel() == filter).toList());
         model.addAttribute("educationLevels", EducationLevel.values());
+        model.addAttribute("grades", Grade.values());
         model.addAttribute("selectedLevel", selected == null ? "" : selected.name());
         model.addAttribute("offerForm", new OfferForm());
         model.addAttribute("pageTitle", "Gestión de vacantes");
